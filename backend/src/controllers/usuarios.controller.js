@@ -22,8 +22,8 @@ async function ver(req, res, next) {
               (SELECT COUNT(*) FROM likes k
                  JOIN publicaciones p2 ON p2.id = k.publicacion_id
                  WHERE p2.usuario_id = u.id) AS total_likes,
-              (SELECT COUNT(DISTINCT p3.lugar_id) FROM publicaciones p3
-                 WHERE p3.usuario_id = u.id AND p3.lugar_id IS NOT NULL) AS total_lugares
+                           (SELECT COUNT(*) FROM guardados g
+                 WHERE g.usuario_id = u.id) AS total_lugares
        FROM usuarios u
        WHERE u.id = ?`,
       [id]

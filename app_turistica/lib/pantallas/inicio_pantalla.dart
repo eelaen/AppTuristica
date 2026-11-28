@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/tema.dart';
 import '../modelos/publicacion.dart';
+import '../proveedores/likes_estado.dart';
 import '../proveedores/sesion_proveedor.dart';
 import '../servicios/publicaciones_servicio.dart';
 import '../widgets/tarjeta_publicacion.dart';
@@ -9,7 +10,6 @@ import 'login_pantalla.dart';
 import 'lugar_perfil_pantalla.dart';
 import 'publicacion_pantalla.dart';
 import 'perfil_usuario_pantalla.dart';
-import '../servicios/publicaciones_servicio.dart';
 
 /// Inicio: encabezado, acceso a Explorar y el feed de publicaciones
 /// con filtro Todos / Turistas / Empresas. Es pública: se ve sin cuenta.
@@ -39,13 +39,22 @@ class _InicioPantallaState extends State<InicioPantalla> {
   String? _autor; // null = todos
   late Future<List<Publicacion>> _futuro;
 
-  // Publicaciones modificadas en pantalla (por ejemplo, tras dar like)
-  final Map<int, Publicacion> _editadas = {};
-
   @override
   void initState() {
     super.initState();
     _futuro = _cargar();
+    LikesEstado.version.addListener(_alCambiarLikes);
+  }
+
+  @override
+  void dispose() {
+    LikesEstado.version.removeListener(_alCambiarLikes);
+    super.dispose();
+  }
+
+  /// Un like cambió en alguna pantalla: se vuelve a dibujar el feed
+  void _alCambiarLikes() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -57,9 +66,9 @@ class _InicioPantallaState extends State<InicioPantalla> {
   Future<List<Publicacion>> _cargar() =>
       PublicacionesServicio.feed(autor: _autor);
 
-   void _recargar() {
+  void _recargar() {
+    LikesEstado.limpiar(); // datos frescos del backend
     setState(() {
-      _editadas.clear();
       _futuro = _cargar();
     });
   }
@@ -87,35 +96,21 @@ class _InicioPantallaState extends State<InicioPantalla> {
     }
   }
 
-    /// Da o quita like. El corazón cambia al instante y, si falla, se devuelve.
+  /// Da o quita like. El corazón cambia al instante y, si falla, se devuelve.
   Future<void> _alternarLike(Publicacion p) async {
-    final nueva = p.copyWith(
-      yoDiLike: !p.yoDiLike,
-      likes: p.likes + (p.yoDiLike ? -1 : 1),
-    );
-    setState(() {
-      _editadas[p.id] = nueva;
-    });
+    LikesEstado.guardar(p.id, p.likes + (p.yoDiLike ? -1 : 1), !p.yoDiLike);
     try {
       final r = p.yoDiLike
           ? await PublicacionesServicio.quitarLike(p.id)
           : await PublicacionesServicio.darLike(p.id);
-      if (!mounted) return;
-      setState(() {
-        _editadas[p.id] = nueva.copyWith(likes: r.likes, yoDiLike: r.yoDiLike);
-      });
+      LikesEstado.guardar(p.id, r.likes, r.yoDiLike);
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _editadas[p.id] = p;
-      });
-      _aviso('No se pudo actualizar el like');
+      LikesEstado.guardar(p.id, p.likes, p.yoDiLike);
+      if (mounted) _aviso('No se pudo actualizar el like');
     }
   }
-  
-  void _abrirExplorar() => widget.alIrAExplorar();
 
-  
+  void _abrirExplorar() => widget.alIrAExplorar();
 
   @override
   Widget build(BuildContext context) {
@@ -123,10 +118,11 @@ class _InicioPantallaState extends State<InicioPantalla> {
       bottom: false,
       child: RefreshIndicator(
         onRefresh: () async {
+          LikesEstado.limpiar();
           final nuevo = _cargar();
-         setState(() {
-        _futuro = nuevo;
-        });
+          setState(() {
+            _futuro = nuevo;
+          });
           try {
             await nuevo;
           } catch (_) {
@@ -191,6 +187,7 @@ class _InicioPantallaState extends State<InicioPantalla> {
       ),
     );
   }
+
   Widget _bienvenida() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
@@ -293,9 +290,8 @@ class _InicioPantallaState extends State<InicioPantalla> {
                     f.$1,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: seleccionado
-                          ? Colors.white
-                          : Tema.suave(context),
+                      color:
+                          seleccionado ? Colors.white : Tema.suave(context),
                     ),
                   ),
                 ),
@@ -349,14 +345,14 @@ class _InicioPantallaState extends State<InicioPantalla> {
       ];
     }
 
-          return publicaciones.map((original) {
-      final p = _editadas[original.id] ?? original;
+    return publicaciones.map((original) {
+      final p = LikesEstado.aplicar(original);
       return TarjetaPublicacion(
         publicacion: p,
         alDarLike: () => _conSesion(() => _alternarLike(p)),
         alComentar: () =>
             _aviso('Los comentarios se conectan en un paso próximo'),
-         alTocarCuenta: () {
+        alTocarCuenta: () {
           if (p.esEmpresa && p.lugarId != null) {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => LugarPerfilPantalla(lugarId: p.lugarId!)));
@@ -367,7 +363,7 @@ class _InicioPantallaState extends State<InicioPantalla> {
         },
         alGuardar: () => _conSesion(
             () => _aviso('Guardar se conecta cuando hagamos Mi viaje')),
-       alAbrir: () => Navigator.of(context).push(MaterialPageRoute(
+        alAbrir: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => PublicacionPantalla(publicacion: p))),
         alVerEmpresa: () {
           if (p.lugarId == null) return;

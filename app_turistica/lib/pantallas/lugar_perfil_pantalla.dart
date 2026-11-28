@@ -5,19 +5,22 @@ import '../config/api_config.dart';
 import '../config/tema.dart';
 import '../modelos/lugar_detalle.dart';
 import '../modelos/publicacion.dart';
+import '../proveedores/guardados_estado.dart';
+import '../proveedores/likes_estado.dart';
 import '../proveedores/sesion_proveedor.dart';
 import '../proveedores/tema_proveedor.dart';
+import '../servicios/guardados_servicio.dart';
 import '../servicios/lugar_perfil_servicio.dart';
-import 'login_pantalla.dart';
-import 'resenas_pantalla.dart';
-import 'subir_publicacion_pantalla.dart';
-import 'publicacion_pantalla.dart';
+import '../widgets/avatar_perfil.dart';
 import '../widgets/formulario_resena.dart';
 import 'editar_lugar_pantalla.dart';
-import '../widgets/avatar_perfil.dart';
+import 'login_pantalla.dart';
+import 'publicacion_pantalla.dart';
+import 'resenas_pantalla.dart';
+import 'subir_publicacion_pantalla.dart';
 
 /// Perfil de un lugar turístico o empresa.
-/// - Visitante: ve la info, deja reseña y puede llamar.
+/// - Visitante: ve la info, deja reseña, guarda y puede llamar.
 /// - Dueño (esMio o su cuenta): edita perfil, ve reseñas y publica.
 class LugarPerfilPantalla extends StatefulWidget {
   final int? lugarId;
@@ -43,11 +46,36 @@ class _LugarPerfilPantallaState extends State<LugarPerfilPantalla> {
   bool _primeraCarga = true;
   bool _cargando = true;
   bool _error = false;
+  bool _guardado = false;
+  bool _guardando = false;
 
   @override
   void initState() {
     super.initState();
     _cargar();
+    LikesEstado.version.addListener(_alCambiarLikes);
+    GuardadosEstado.version.addListener(_alCambiarGuardados);
+  }
+
+  @override
+  void dispose() {
+    LikesEstado.version.removeListener(_alCambiarLikes);
+    GuardadosEstado.version.removeListener(_alCambiarGuardados);
+    super.dispose();
+  }
+
+  /// Un like cambió en otra pantalla: se vuelve a pedir el lugar
+  /// (así el contador "Me gusta" se actualiza)
+  void _alCambiarLikes() {
+    if (mounted) _cargar();
+  }
+
+  /// Se guardó o quitó un lugar en otra pantalla (por ejemplo, Mi viaje)
+  void _alCambiarGuardados() {
+    final l = _lugar;
+    if (!mounted || l == null) return;
+    final ahora = GuardadosEstado.estaGuardado(l.id);
+    if (ahora != _guardado) setState(() => _guardado = ahora);
   }
 
   @override
@@ -69,9 +97,19 @@ class _LugarPerfilPantallaState extends State<LugarPerfilPantalla> {
         LugarPerfilServicio.publicaciones(lugar.id, autor: 'empresas'),
         LugarPerfilServicio.publicaciones(lugar.id, autor: 'turistas'),
       ]);
+
+      // ¿Está guardado? (solo si hay sesión)
+      var guardado = false;
+      if (mounted && context.read<SesionProveedor>().estaLogueado) {
+        try {
+          guardado = await GuardadosServicio.estaGuardado(lugar.id);
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       setState(() {
         _lugar = lugar;
+        _guardado = guardado;
         _propias = fotos[0];
         _etiquetadas = fotos[1];
         if (_primeraCarga) {
@@ -171,10 +209,42 @@ class _LugarPerfilPantallaState extends State<LugarPerfilPantalla> {
     }
   }
 
+  /// Guarda o quita este lugar de Mi viaje
+  Future<void> _alternarGuardado() async {
+    if (_guardando || _lugar == null) return;
+
+    // Sin sesión: abre el login primero
+    if (!context.read<SesionProveedor>().estaLogueado) {
+      final entro = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const LoginPantalla()),
+      );
+      if (entro != true || !mounted) return;
+    }
+
+    setState(() => _guardando = true);
+    try {
+      if (_guardado) {
+        await GuardadosServicio.quitar(_lugar!.id);
+      } else {
+        await GuardadosServicio.guardar(_lugar!.id);
+      }
+      if (!mounted) return;
+      setState(() => _guardado = !_guardado);
+      GuardadosEstado.establecer(_lugar!.id, _guardado);
+      _aviso(_guardado ? 'Guardado en Mi viaje' : 'Quitado de Mi viaje');
+    } catch (_) {
+      if (mounted) _aviso('No se pudo guardar');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
   Future<void> _cerrarSesion() async {
     final sesion = context.read<SesionProveedor>();
     final nav = Navigator.of(context);
     await sesion.cerrarSesion();
+    LikesEstado.limpiar(); // los likes anotados eran de la cuenta anterior
+    GuardadosEstado.limpiar();
     if (nav.canPop()) nav.pop();
   }
 
@@ -416,7 +486,8 @@ class _LugarPerfilPantallaState extends State<LugarPerfilPantalla> {
     );
   }
 
-  /// Dueño: Editar perfil + Ver reseñas. Visitante: Dejar reseña + teléfono.
+  /// Dueño: Editar perfil + Ver reseñas.
+  /// Visitante: Dejar reseña + Guardar + teléfono.
   Widget _botones(LugarDetalle l, bool dueno) {
     final tieneTelefono = l.telefono != null && l.telefono!.isNotEmpty;
     return Padding(
@@ -439,6 +510,12 @@ class _LugarPerfilPantallaState extends State<LugarPerfilPantalla> {
                 onPressed: _dejarResena,
                 child: const Text('Dejar reseña'),
               ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: _guardado ? 'Quitar de Mi viaje' : 'Guardar en Mi viaje',
+              onPressed: _guardando ? null : _alternarGuardado,
+              icon: Icon(_guardado ? Icons.bookmark : Icons.bookmark_border),
             ),
             if (tieneTelefono) ...[
               const SizedBox(width: 8),
@@ -547,7 +624,7 @@ class _LugarPerfilPantallaState extends State<LugarPerfilPantalla> {
                   crossAxisSpacing: 6,
                 ),
                 itemBuilder: (context, i) {
-                  final p = fotos[i];
+                  final p = LikesEstado.aplicar(fotos[i]);
                   return GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => PublicacionPantalla(publicacion: p))),

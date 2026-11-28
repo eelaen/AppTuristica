@@ -4,13 +4,15 @@ import '../config/api_config.dart';
 import '../config/tema.dart';
 import '../modelos/perfil_usuario.dart';
 import '../modelos/publicacion.dart';
+import '../proveedores/likes_estado.dart';
 import '../proveedores/sesion_proveedor.dart';
 import '../proveedores/tema_proveedor.dart';
 import '../servicios/usuario_perfil_servicio.dart';
+import '../widgets/avatar_perfil.dart';
+import 'editar_perfil_pantalla.dart';
 import 'publicacion_pantalla.dart';
 import 'subir_publicacion_pantalla.dart';
-import 'editar_perfil_pantalla.dart';
-import '../widgets/avatar_perfil.dart';
+import '../proveedores/guardados_estado.dart';
 
 /// Perfil de un turista. Si es el de quien tiene la sesión, muestra
 /// las opciones de dueño (+, modo oscuro, editar y cerrar sesión).
@@ -34,10 +36,25 @@ class _PerfilUsuarioPantallaState extends State<PerfilUsuarioPantalla> {
   bool _cargando = true;
   bool _error = false;
 
-  @override
+    @override
   void initState() {
     super.initState();
     _cargar();
+    LikesEstado.version.addListener(_alCambiarLikes);
+    GuardadosEstado.version.addListener(_alCambiarLikes);
+  }
+
+  @override
+  void dispose() {
+    LikesEstado.version.removeListener(_alCambiarLikes);
+    GuardadosEstado.version.removeListener(_alCambiarLikes);
+    super.dispose();
+  }
+
+  /// Un like cambió en otra pantalla: se vuelve a pedir el perfil
+  /// (así el contador "Me gusta" se actualiza)
+  void _alCambiarLikes() {
+    if (mounted) _cargar();
   }
 
   @override
@@ -102,6 +119,8 @@ class _PerfilUsuarioPantallaState extends State<PerfilUsuarioPantalla> {
     final sesion = context.read<SesionProveedor>();
     final nav = Navigator.of(context);
     await sesion.cerrarSesion();
+    LikesEstado.limpiar(); // los likes anotados eran de la cuenta anterior
+    GuardadosEstado.limpiar();
     if (nav.canPop()) nav.pop();
   }
 
@@ -177,7 +196,7 @@ class _PerfilUsuarioPantallaState extends State<PerfilUsuarioPantalla> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          _cabecera(p),
+         _cabecera(p, dueno),
           _biografia(p, dueno),
           if (dueno) _botonEditar(),
           _tituloFotos(dueno),
@@ -188,19 +207,19 @@ class _PerfilUsuarioPantallaState extends State<PerfilUsuarioPantalla> {
   }
 
   /// Foto a la izquierda y tres números a la derecha
-  Widget _cabecera(PerfilUsuario p) {
+    Widget _cabecera(PerfilUsuario p, bool dueno) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Row(
         children: [
           _avatar(p),
           const SizedBox(width: 16),
-          Expanded(
+                   Expanded(
             child: Row(
               children: [
                 _dato('${p.totalPublicaciones}', 'Publicaciones'),
                 _dato('${p.totalLikes}', 'Me gusta'),
-                _dato('${p.totalLugares}', 'Lugares'),
+                if (dueno) _dato('${p.totalLugares}', 'Lugares'),
               ],
             ),
           ),
@@ -293,7 +312,7 @@ class _PerfilUsuarioPantallaState extends State<PerfilUsuarioPantalla> {
         crossAxisSpacing: 6,
       ),
       itemBuilder: (context, i) {
-        final foto = _fotos[i];
+        final foto = LikesEstado.aplicar(_fotos[i]);
         return GestureDetector(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => PublicacionPantalla(publicacion: foto))),

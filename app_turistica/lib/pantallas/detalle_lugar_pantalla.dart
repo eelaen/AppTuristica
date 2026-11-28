@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../proveedores/sesion_proveedor.dart';
 import '../widgets/formulario_resena.dart';
 import 'login_pantalla.dart';
+import '../proveedores/guardados_estado.dart';
 
 /// Detalle de un lugar (destino o empresa): portada, categorías, calificación,
 /// descripción, datos de contacto, "Cómo llegar", guardar y fotos de visitantes.
@@ -109,6 +110,7 @@ class _DetalleLugarPantallaState extends State<DetalleLugarPantalla> {
       }
       if (!mounted) return;
       setState(() => _guardado = !_guardado);
+            GuardadosEstado.establecer(widget.lugarId, _guardado);
       _aviso(_guardado ? 'Guardado en Mi viaje' : 'Quitado de Mi viaje');
     } catch (e) {
       if (!mounted) return;

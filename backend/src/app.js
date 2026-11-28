@@ -47,7 +47,7 @@ app.use('/api/lugares', limiteGeneral, require('./routes/lugares.routes'))
 app.use('/api/categorias', limiteGeneral, require('./routes/categorias.routes'))
 app.use('/api/publicaciones', limiteGeneral, require('./routes/publicaciones.routes'))
 app.use('/api/usuarios', limiteGeneral, require('./routes/usuarios.routes'))
-// Próximas rutas: likes, comentarios y reseñas
+app.use('/api/guardados', limiteGeneral, require('./routes/guardados.routes'))
 
 // --- Errores (siempre después de las rutas) ---
 // Ruta que no existe

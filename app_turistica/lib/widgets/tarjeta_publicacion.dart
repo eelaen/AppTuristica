@@ -183,8 +183,8 @@ class TarjetaPublicacion extends StatelessWidget {
     );
   }
 
-  /// Corazón + número, y guardar a la derecha
-   Widget _acciones(BuildContext context, Publicacion p) {
+    /// Solo el corazón + número
+  Widget _acciones(BuildContext context, Publicacion p) {
     final suave = Tema.suave(context);
     return Row(
       children: [
@@ -202,11 +202,6 @@ class TarjetaPublicacion extends StatelessWidget {
               Text('${p.likes}', style: TextStyle(color: suave)),
             ],
           ),
-        ),
-        const Spacer(),
-        InkWell(
-          onTap: alGuardar,
-          child: Icon(Icons.bookmark_border, size: 22, color: suave),
         ),
       ],
     );

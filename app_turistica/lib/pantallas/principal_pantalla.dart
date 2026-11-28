@@ -10,6 +10,7 @@ import 'login_pantalla.dart';
 import 'lugar_perfil_pantalla.dart';
 import 'perfil_usuario_pantalla.dart';
 import 'subir_publicacion_pantalla.dart';
+import 'mi_viaje_pantalla.dart';
 
 /// Contiene la barra inferior (siempre visible). Cada pestaña tiene su propio
 /// navegador: lo que se abre dentro de una pestaña no tapa la barra.
@@ -111,7 +112,7 @@ class _PrincipalPantallaState extends State<PrincipalPantalla> {
                     },
                   )
                 : const SizedBox.shrink(),
-            _tab(3, (_) => const _MiViajePantalla()),
+            _tab(3, (_) => const MiViajePantalla()),
                        _tab(
               4,
               (_) => ValueListenableBuilder<int>(
