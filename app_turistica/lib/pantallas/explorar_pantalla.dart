@@ -479,10 +479,12 @@ void _verDetalle(LugarExplorar l) {
                 options: MapOptions(
                   initialCenter: _centroLaCeiba,
                   initialZoom: 11,
-                  onMapReady: () {
-                    _mapaListo = true;
-                    _ajustarMapa();
-                  },
+                 onMapReady: () {
+                _mapaListo = true;
+                 WidgetsBinding.instance.addPostFrameCallback((_) {
+                 if (mounted) _ajustarMapa();
+                 });
+                },
                   // Tocar un espacio vacío del mapa cierra la tarjeta
                   onTap: (_, _) => setState(() => _seleccionado = null),
                 ),
@@ -499,16 +501,15 @@ void _verDetalle(LugarExplorar l) {
                             point: LatLng(l.latitud!, l.longitud!),
                             width: 48,
                             height: 48,
-                            child: GestureDetector(
-                              onTap: () => _seleccionar(l),
-                              child: Icon(
-                                Icons.location_on,
-                                size: l.id == _seleccionado ? 44 : 34,
-                                color: l.id == _seleccionado
-                                    ? Tema.coral
-                                    : Tema.primarioClaro,
-                              ),
-                            ),
+                           child: GestureDetector(
+                           onTap: () => _seleccionar(l),
+                            child: Icon(
+                            Icons.location_on,
+                          size: l.id == _seleccionado ? 44 : 38,
+                         color: l.id == _seleccionado ? Tema.coral : Colors.red.shade600,
+                      shadows: const [Shadow(color: Colors.black54, blurRadius: 6)],
+                          ),
+                          ),
                           ),
                     ],
                   ),
