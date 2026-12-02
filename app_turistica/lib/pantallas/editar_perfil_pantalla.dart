@@ -85,7 +85,9 @@ class _EditarPerfilPantallaState extends State<EditarPerfilPantalla> {
     });
     try {
       await UsuarioPerfilServicio.editar(
-        nombre: _nombre.text.trim(),
+               nombre: widget.perfil.puedeCambiarNombreDesde != null
+            ? null
+            : _nombre.text.trim(),
         biografia: _biografia.text.trim(),
         bytes: _bytes,
         nombreArchivo: _nombreArchivo,
@@ -141,13 +143,25 @@ class _EditarPerfilPantallaState extends State<EditarPerfilPantalla> {
                   child: const Text('Cambiar foto'),
                 ),
                 const SizedBox(height: 8),
-                TextFormField(
-                  controller: _nombre,
-                  maxLength: 50,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'El nombre es obligatorio' : null,
-                ),
+                               Builder(builder: (_) {
+                  final hasta = widget.perfil.puedeCambiarNombreDesde;
+                  final bloqueado = hasta != null;
+                  return TextFormField(
+                    controller: _nombre,
+                    enabled: !bloqueado,
+                    maxLength: 50,
+                    decoration: InputDecoration(
+                      labelText: 'Nombre',
+                      helperText: bloqueado
+                          ? 'Podrás cambiarlo de nuevo el ${hasta.day}/${hasta.month}/${hasta.year}'
+                          : 'Después de cambiarlo, deberás esperar 14 días para volver a hacerlo',
+                      helperMaxLines: 2,
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'El nombre es obligatorio'
+                        : null,
+                  );
+                }),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _biografia,

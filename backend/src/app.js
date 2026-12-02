@@ -48,6 +48,7 @@ app.use('/api/categorias', limiteGeneral, require('./routes/categorias.routes'))
 app.use('/api/publicaciones', limiteGeneral, require('./routes/publicaciones.routes'))
 app.use('/api/usuarios', limiteGeneral, require('./routes/usuarios.routes'))
 app.use('/api/guardados', limiteGeneral, require('./routes/guardados.routes'))
+app.use('/api/notificaciones', limiteGeneral, require('./routes/notificaciones.routes'))
 
 // --- Errores (siempre después de las rutas) ---
 // Ruta que no existe

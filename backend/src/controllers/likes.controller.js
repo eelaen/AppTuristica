@@ -70,4 +70,33 @@ async function quitarLike(req, res, next) {
   }
 }
 
-module.exports = { darLike, quitarLike }
+// ---------------------------------------------------------------
+// GET /api/publicaciones/:id/likes   (necesita token)
+// Quiénes dieron like, el más reciente primero.
+// ---------------------------------------------------------------
+async function listar(req, res, next) {
+  try {
+    const id = aEntero(req.params.id, null)
+    if (!id) return res.status(400).json({ mensaje: 'Id no válido' })
+
+    const [filas] = await pool.query(
+      `SELECT u.id AS usuario_id, u.nombre, u.rol,
+              (SELECT la.id FROM lugares la WHERE la.usuario_id = u.id LIMIT 1) AS lugar_id,
+              COALESCE((SELECT la.foto_portada FROM lugares la WHERE la.usuario_id = u.id LIMIT 1),
+                       u.foto_perfil) AS foto
+       FROM likes k
+       JOIN usuarios u ON u.id = k.usuario_id
+       WHERE k.publicacion_id = ?
+       ORDER BY k.creado_en DESC
+       LIMIT 100`,
+      [id]
+    )
+    res.json({ likes: filas })
+  } catch (err) {
+    next(err)
+  }
+}
+
+
+
+module.exports = { darLike, quitarLike, listar }
