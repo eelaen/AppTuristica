@@ -6,6 +6,8 @@ import '../servicios/notificaciones_servicio.dart';
 import '../servicios/publicaciones_servicio.dart';
 import '../widgets/avatar_perfil.dart';
 import 'publicacion_pantalla.dart';
+import 'lugar_perfil_pantalla.dart';
+import 'perfil_usuario_pantalla.dart';
 
 /// Lista de notificaciones de likes. Al abrirse, las marca como leídas.
 class NotificacionesPantalla extends StatefulWidget {
@@ -80,6 +82,89 @@ class _NotificacionesPantallaState extends State<NotificacionesPantalla> {
     } catch (_) {}
   }
 
+    /// Abre el perfil de quien dio like (empresa o turista)
+  void _abrirPersona(Map<String, dynamic> p) {
+    final lugarId = p['lugar_id'] as int?;
+    final Widget pantalla = (p['rol'] == 'empresa' && lugarId != null)
+        ? LugarPerfilPantalla(lugarId: lugarId)
+        : PerfilUsuarioPantalla(usuarioId: p['usuario_id'] as int);
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => pantalla));
+  }
+
+  /// Hoja desde abajo con la lista de quiénes dieron like
+  Future<void> _verQuienes(Map<String, dynamic> n) async {
+    final id = n['publicacion_id'] as int;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(ctx).size.height * 0.6,
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: PublicacionesServicio.quienesDieronLike(id),
+          builder: (ctx, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snap.hasError) {
+              return const Center(
+                  child: Text('No se pudo cargar la lista.'));
+            }
+            final lista = snap.data ?? [];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(
+                    '${lista.length} ${lista.length == 1 ? 'me gusta' : 'me gusta'}',
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: lista.length,
+                    itemBuilder: (_, i) {
+                      final p = lista[i];
+                      return ListTile(
+                        leading: AvatarPerfil(
+                            foto: p['foto'] as String?, tamano: 40),
+                        title: Text(p['nombre'] as String? ?? ''),
+                        subtitle: Text(
+                          p['rol'] == 'empresa' ? 'Empresa' : 'Turista',
+                          style: TextStyle(color: Tema.suave(context)),
+                        ),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _abrirPersona(p);
+                        },
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _abrir(n);
+                      },
+                      child: const Text('Ver publicación'),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _miniatura(String? ruta) {
     final vacio = Container(
       width: 48,
@@ -104,7 +189,7 @@ class _NotificacionesPantallaState extends State<NotificacionesPantalla> {
   Widget _fila(Map<String, dynamic> n) {
     final nueva = n['nueva'] == true;
     return InkWell(
-      onTap: () => _abrir(n),
+       onTap: () => _verQuienes(n),
       child: Container(
         color: nueva ? Tema.chipDe(context) : null,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

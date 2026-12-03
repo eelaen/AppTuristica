@@ -7,6 +7,7 @@ import '../proveedores/sesion_proveedor.dart';
 import '../servicios/api_cliente.dart';
 import '../servicios/explorar_servicio.dart';
 import 'elegir_ubicacion_pantalla.dart';
+import '../widgets/selector_horario.dart';
 
 /// Pantalla de registro. La persona elige si es turista o un lugar turístico,
 /// y el formulario cambia según lo que elija.
@@ -30,7 +31,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
   final _descripcion = TextEditingController();
   final _direccion = TextEditingController();
   final _telefono = TextEditingController();
-  final _horario = TextEditingController();
+   String _horario = '';
 
   List<Categoria> _categorias = [];
   final Set<String> _elegidas = {}; // slugs de las categorías marcadas
@@ -53,7 +54,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
 
   @override
   void dispose() {
-    for (final c in [_nombre, _email, _password, _descripcion, _direccion, _telefono, _horario]) {
+    for (final c in [_nombre, _email, _password, _descripcion, _direccion, _telefono]) {
       c.dispose();
     }
     super.dispose();
@@ -158,7 +159,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
           categorias: _elegidas.toList(),
           direccion: _direccion.text.trim(),
           telefono: _telefono.text.trim(),
-          horario: _horario.text.trim(),
+          horario: _horario,
           latitud: _ubicacion == null
               ? null
               : double.parse(_ubicacion!.latitude.toStringAsFixed(6)),
@@ -404,12 +405,9 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
                     teclado: TextInputType.phone,
                     validar: _validarTelefono,
                   ),
-                  _campo(
-                    controlador: _horario,
-                    etiqueta: 'Horario',
-                    ayuda: '8:00 am a 5:00 pm',
-                    opcional: true,
-                    validar: _validarHorario,
+                     SelectorHorario(
+                    resumen: _horario,
+                    alCambiar: (v) => setState(() => _horario = v),
                   ),
                 ],
 

@@ -8,6 +8,7 @@ import '../proveedores/sesion_proveedor.dart';
 import '../widgets/formulario_resena.dart';
 import 'login_pantalla.dart';
 import '../proveedores/guardados_estado.dart';
+import 'resenas_pantalla.dart';
 
 /// Detalle de un lugar (destino o empresa): portada, categorías, calificación,
 /// descripción, datos de contacto, "Cómo llegar", guardar y fotos de visitantes.
@@ -158,6 +159,18 @@ Future<void> _dejarResena() async {
   }
 }
 
+  /// Abre la lista de reseñas y, al volver, recarga el promedio
+  Future<void> _verResenas() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ResenasPantalla(
+        lugarId: widget.lugarId,
+        nombreLugar:
+            (_lugar?['nombre'] as String?) ?? widget.nombreInicial ?? 'Lugar',
+      ),
+    ));
+    if (mounted) _cargar();
+  }
+
 
   /// Muestra una foto en grande
   void _verFoto(String ruta) {
@@ -306,17 +319,37 @@ Future<void> _dejarResena() async {
               ),
               const SizedBox(height: 8),
 
-              // --- Calificación ---
-              Row(
-                children: [
-                  const Icon(Icons.star, color: Colors.amber, size: 20),
-                  const SizedBox(width: 4),
-                  Text(
-                    promedio != null
-                        ? '${promedio.toStringAsFixed(1)} ($total ${total == 1 ? 'reseña' : 'reseñas'})'
-                        : 'Aún sin reseñas',
+                            // --- Calificación (toca para leer las reseñas) ---
+              InkWell(
+                onTap: total > 0 ? _verResenas : null,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Icon(Icons.star,
+                          color: promedio != null
+                              ? Colors.amber
+                              : tema.colorScheme.outline,
+                          size: 20),
+                      const SizedBox(width: 4),
+                      Text(
+                        promedio != null
+                            ? '${promedio.toStringAsFixed(1)} ($total ${total == 1 ? 'reseña' : 'reseñas'})'
+                            : 'Aún sin reseñas',
+                      ),
+                      if (total > 0) ...[
+                        const Spacer(),
+                        Text('Ver reseñas',
+                            style: TextStyle(
+                                color: tema.colorScheme.primary,
+                                fontWeight: FontWeight.w600)),
+                        Icon(Icons.chevron_right,
+                            size: 20, color: tema.colorScheme.primary),
+                      ],
+                    ],
                   ),
-                ],
+                ),
               ),
 
               // --- Descripción ---
