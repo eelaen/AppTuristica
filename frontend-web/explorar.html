@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explorar destinos | CeibaGo</title>
+  <meta name="description" content="Encuentra lugares y experiencias en La Ceiba y sus alrededores.">
+  <meta name="theme-color" content="#1B4D3E">
+
+  <script src="js/tema.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+  <link href="css/estilos.css" rel="stylesheet">
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <barra-app :usuario="usuario" :foto="foto" activa="explorar" @crear="abrirPublicar"></barra-app>
+
+  <main class="explorar">
+
+    <!-- ============ TÍTULO, BUSCADOR Y CATEGORÍAS ============ -->
+    <section class="explorar-cabecera">
+      <h1>Explorar destinos</h1>
+      <p class="suave">Encuentra lugares y experiencias en La Ceiba y sus alrededores.</p>
+
+      <div class="buscador">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" class="form-control" v-model="texto" maxlength="100" autocomplete="off"
+               placeholder="Buscar lugares o empresas..." aria-label="Buscar lugares o empresas">
+        <button v-if="buscando" type="button" class="buscador-borrar" @click="limpiarBusqueda" aria-label="Borrar búsqueda">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <template v-if="!buscando && categorias.length">
+        <h2 class="explorar-titulo">Categorías</h2>
+        <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filtrar por categoría">
+          <button type="button" class="chip-filtro" :aria-pressed="categoriaSlug === ''" @click="elegirCategoria('')">Todos</button>
+          <button v-for="c in categorias" :key="c.id" type="button" class="chip-filtro"
+                  :aria-pressed="categoriaSlug === c.slug" @click="elegirCategoria(c.slug)">{{ c.nombre }}</button>
+        </div>
+      </template>
+    </section>
+
+    <!-- ============ MAPA (OpenStreetMap, igual que la app) ============ -->
+    <section class="mapa-caja" :class="{ 'oculto-movil': buscando }" aria-label="Mapa de lugares">
+      <div ref="elMapa" class="mapa"></div>
+      <p v-if="mapaError" class="mapa-error">No se pudo cargar el mapa. Revisa tu conexión a internet.</p>
+
+      <div v-if="seleccionado" class="mapa-seleccion">
+        <div class="d-flex align-items-center gap-3">
+          <span class="fila-foto">
+            <img v-if="seleccionado.foto_portada && !seleccionado.fotoRota" :src="imagen(seleccionado.foto_portada)" alt="" @error="seleccionado.fotoRota = true">
+            <i v-else class="bi bi-image-alt" aria-hidden="true"></i>
+          </span>
+          <div class="fila-texto">
+            <strong class="fila-nombre">
+              <span class="text-truncate">{{ seleccionado.nombre }}</span>
+              <i v-if="seleccionado.verificado" class="bi bi-patch-check-fill verificado" title="Verificado"></i>
+            </strong>
+            <span class="fila-detalle text-truncate">{{ detalle(seleccionado) }}</span>
+            <span v-if="seleccionado.promedio" class="fila-nota">
+              <i class="bi bi-star-fill estrella" aria-hidden="true"></i> {{ nota(seleccionado) }}
+            </span>
+          </div>
+          <button type="button" class="btn-mini" @click="seleccionadoId = null; pintar(false)" aria-label="Cerrar tarjeta del lugar">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+        <a class="btn btn-ceiba w-100 mt-3" :href="'perfil?l=' + seleccionado.id">Ver más</a>
+      </div>
+    </section>
+
+    <!-- ============ LISTA ============ -->
+    <section class="explorar-lista" aria-live="polite">
+      <h2 class="explorar-titulo">{{ buscando ? 'Resultados' : 'Destinos recomendados' }}</h2>
+      <p v-if="!buscando" class="suave explorar-sub">Los mejor calificados por quienes los visitaron</p>
+
+      <div v-if="enCarga" class="lista-filas" aria-label="Cargando lugares">
+        <div class="fila-esqueleto" v-for="n in 4" :key="n"></div>
+      </div>
+
+      <div v-else-if="enError" class="aviso">
+        <p>{{ buscando ? 'No se pudo buscar.' : 'No se pudieron cargar los lugares.' }}<br>Revisa que el backend esté encendido.</p>
+        <button type="button" class="btn btn-ceiba" @click="buscando ? buscar() : cargarLugares()">Reintentar</button>
+      </div>
+
+      <div v-else-if="!enLista.length" class="aviso">
+        <template v-if="buscando">
+          <i class="bi bi-search d-block fs-1 mb-2" aria-hidden="true"></i>
+          <strong class="d-block fs-5">Sin resultados</strong>
+          <p class="mb-0 suave">Prueba con otro nombre o categoría.</p>
+        </template>
+        <p v-else class="mb-0">No hay destinos en esta categoría.</p>
+      </div>
+
+      <div v-else class="lista-filas">
+        <a v-for="l in enLista" :key="l.id" class="lugar-fila" :href="'perfil?l=' + l.id">
+          <span class="fila-foto">
+            <img v-if="l.foto_portada && !l.fotoRota" :src="imagen(l.foto_portada)" alt="" loading="lazy" @error="l.fotoRota = true">
+            <i v-else class="bi bi-image-alt" aria-hidden="true"></i>
+          </span>
+          <span class="fila-texto">
+            <strong class="fila-nombre">
+              <span class="text-truncate">{{ l.nombre }}</span>
+              <i v-if="l.verificado" class="bi bi-patch-check-fill verificado" title="Verificado"></i>
+            </strong>
+            <span class="fila-detalle text-truncate">{{ detalle(l) }}</span>
+            <span v-if="l.promedio" class="fila-nota">
+              <i class="bi bi-star-fill estrella" aria-hidden="true"></i> {{ nota(l) }}
+            </span>
+          </span>
+          <i class="bi fila-pin" :class="tieneUbicacion(l) ? 'bi-geo-alt' : 'bi-slash-circle sin-ubicacion'"
+             :title="tieneUbicacion(l) ? 'Tiene ubicación en el mapa' : 'Sin ubicación en el mapa'" aria-hidden="true"></i>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <dialogo-publicar ref="dialogoPublicar" :usuario="usuario" @publicada="alPublicar"></dialogo-publicar>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/componentes.js"></script>
+<script src="js/explorar.js"></script>
+</body>
+</html>

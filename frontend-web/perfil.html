@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perfil | CeibaGo</title>
+  <meta name="theme-color" content="#1B4D3E">
+
+  <script src="js/tema.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/estilos.css" rel="stylesheet">
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <barra-app :usuario="usuario" :foto="fotoSesion" :activa="dueno ? 'perfil' : ''" @crear="abrirPublicar"></barra-app>
+
+  <main class="container app-contenido perfil-col">
+
+    <div v-if="cargando" aria-label="Cargando perfil">
+      <div class="perfil-cabecera"><div class="esqueleto perfil-esqueleto"></div><div class="esqueleto flex-grow-1" style="height: 64px; aspect-ratio: auto"></div></div>
+    </div>
+
+    <div v-else-if="error" class="aviso mt-4">
+      <p>{{ error }}</p>
+      <button type="button" class="btn btn-ceiba me-2" @click="cargar">Reintentar</button>
+      <a class="btn btn-suave" href="feed.html">Volver al inicio</a>
+    </div>
+
+    <!-- ============ DETALLE DE UN DESTINO ============ -->
+    <template v-else-if="esDestino">
+      <div class="destino-portada">
+        <img v-if="portada && !fotoRota" :src="imagen(portada)" :alt="'Foto de ' + nombre" @error="fotoRota = true">
+        <i v-else class="bi bi-image-alt" aria-hidden="true"></i>
+      </div>
+
+      <h1 class="perfil-nombre">
+        <span>{{ nombre }}</span>
+        <i v-if="verificado" class="bi bi-patch-check-fill verificado" title="Empresa verificada"></i>
+      </h1>
+
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="chip-dato">Destino</span>
+        <span v-for="c in lugar.categorias" :key="c.slug" class="chip-dato">{{ c.nombre || c.slug }}</span>
+      </div>
+
+      <div class="mt-3">
+        <button v-if="lugar.total_resenas" type="button" class="numero-boton fw-semibold" @click="verResenas">
+          <i class="bi bi-star-fill estrella me-2" aria-hidden="true"></i>
+          <span>{{ Number(lugar.promedio).toFixed(1) }} ({{ lugar.total_resenas }} {{ lugar.total_resenas === 1 ? 'reseña' : 'reseñas' }})</span>
+        </button>
+        <span v-else class="suave"><i class="bi bi-star me-1" aria-hidden="true"></i>Aún sin reseñas</span>
+      </div>
+
+      <p v-if="lugar.descripcion" class="perfil-bio">{{ lugar.descripcion }}</p>
+
+      <div v-if="lugar.direccion || lugar.telefono || lugar.horario" class="mt-3">
+        <div v-if="lugar.direccion" class="fila-dato"><i class="bi bi-geo-alt" aria-hidden="true"></i><span>{{ lugar.direccion }}</span></div>
+        <div v-if="lugar.telefono" class="fila-dato"><i class="bi bi-telephone" aria-hidden="true"></i><a :href="enlaceTelefono">{{ lugar.telefono }}</a></div>
+        <div v-if="lugar.horario" class="fila-dato"><i class="bi bi-clock" aria-hidden="true"></i><span>{{ lugar.horario }}</span></div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <a v-if="enlaceMapa" class="btn btn-suave" :href="enlaceMapa" target="_blank" rel="noopener">
+          <i class="bi bi-sign-turn-right me-2" aria-hidden="true"></i>Cómo llegar
+        </a>
+        <button type="button" class="btn btn-suave" :disabled="guardando" @click="alternarGuardado" :aria-pressed="guardado">
+          <i class="bi me-2" :class="guardado ? 'bi-bookmark-fill' : 'bi-bookmark'" aria-hidden="true"></i>{{ guardado ? 'Guardado' : 'Guardar' }}
+        </button>
+        <button type="button" class="btn btn-ceiba" @click="dejarResena">
+          <i class="bi bi-chat-square-heart me-2" aria-hidden="true"></i>{{ lugar.total_resenas ? 'Dejar reseña' : 'Sé el primero en reseñar' }}
+        </button>
+      </div>
+      <p v-if="!enlaceMapa" class="ayuda mt-3 mb-0">Este lugar aún no tiene ubicación en el mapa.</p>
+
+      <section class="perfil-fotos">
+        <h2>Fotos de visitantes</h2>
+        <div v-if="!lista.length" class="aviso sin-fondo">
+          <p class="mb-0">Aún no hay fotos de este lugar. ¡Sé la primera persona en subir una!</p>
+        </div>
+        <div v-else class="cuadricula">
+          <button v-for="f in lista" :key="f.id" type="button" class="cuadro" @click="abrirDetalle(f)" :aria-label="'Abrir foto de ' + f.usuario_nombre">
+            <img v-if="!f.fotoRota" :src="imagen(f.imagen)" alt="" loading="lazy" @error="f.fotoRota = true">
+            <span v-else class="foto-rota" aria-hidden="true"><i class="bi bi-image"></i></span>
+          </button>
+        </div>
+      </section>
+    </template>
+
+    <!-- ============ PERFIL (turista o empresa) ============ -->
+    <template v-else>
+      <section class="perfil-cabecera">
+        <span class="perfil-avatar"><avatar-perfil :foto="fotoPerfil" :tamano="0"></avatar-perfil></span>
+        <ul class="perfil-numeros">
+          <li v-for="n in numeros" :key="n.etiqueta">
+            <button v-if="n.accion" type="button" class="numero-boton" @click="verResenas">
+              <strong>{{ n.valor }}<i v-if="n.estrella" class="bi bi-star-fill estrella ms-1" aria-hidden="true"></i></strong>
+              <span>{{ n.etiqueta }}</span>
+            </button>
+            <template v-else>
+              <strong>{{ n.valor }}</strong>
+              <span>{{ n.etiqueta }}</span>
+            </template>
+          </li>
+        </ul>
+      </section>
+
+      <h1 class="perfil-nombre">
+        <span>{{ nombre }}</span>
+        <i v-if="verificado" class="bi bi-patch-check-fill verificado" title="Verificado"></i>
+      </h1>
+      <p class="perfil-rol suave">{{ rolTexto }}</p>
+
+      <p v-if="descripcion" class="perfil-bio">{{ descripcion }}</p>
+      <p v-else-if="dueno && modo === 'usuario'" class="perfil-bio suave">Aún no tienes biografía. Cuéntanos de ti.</p>
+
+      <!-- Lugar turístico: horario y categorías -->
+      <div v-if="modo === 'lugar' && chips.length" class="d-flex flex-wrap gap-2 mt-3">
+        <span v-for="c in chips" :key="c.texto" class="chip-dato">
+          <i v-if="c.icono" class="bi" :class="c.icono" aria-hidden="true"></i>{{ c.texto }}
+        </span>
+      </div>
+
+      <!-- Lugar turístico: ubicación -->
+      <component :is="enlaceMapa ? 'a' : 'div'" v-if="modo === 'lugar' && (lugar.direccion || enlaceMapa)"
+                 class="caja-ubicacion" :href="enlaceMapa || null" target="_blank" rel="noopener">
+        <i class="bi bi-geo-alt" aria-hidden="true"></i>
+        <span class="flex-grow-1">{{ lugar.direccion || 'Ver en el mapa' }}</span>
+        <i v-if="enlaceMapa" class="bi bi-sign-turn-right" aria-label="Cómo llegar"></i>
+      </component>
+
+      <!-- Botones -->
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <template v-if="dueno">
+          <button type="button" class="btn btn-suave" @click="editarPerfil"><i class="bi bi-pencil me-2" aria-hidden="true"></i>Editar perfil</button>
+          <button v-if="modo === 'lugar'" type="button" class="btn btn-suave" @click="verResenas">Ver reseñas</button>
+          <button type="button" class="btn btn-ceiba" @click="abrirPublicar"><i class="bi bi-plus-square me-2" aria-hidden="true"></i>Nueva publicación</button>
+          <button type="button" class="btn btn-suave" @click="salir">Cerrar sesión</button>
+        </template>
+        <template v-else-if="modo === 'lugar'">
+          <button type="button" class="btn btn-ceiba" @click="dejarResena">Dejar reseña</button>
+          <button type="button" class="btn btn-suave" :disabled="guardando" @click="alternarGuardado" :aria-pressed="guardado">
+            <i class="bi me-2" :class="guardado ? 'bi-bookmark-fill' : 'bi-bookmark'" aria-hidden="true"></i>{{ guardado ? 'Guardado' : 'Guardar' }}
+          </button>
+          <a v-if="lugar.telefono" class="btn btn-suave" :href="enlaceTelefono"><i class="bi bi-telephone me-2" aria-hidden="true"></i>Llamar</a>
+        </template>
+      </div>
+
+      <!-- ============ FOTOGRAFÍAS ============ -->
+      <section class="perfil-fotos">
+        <template v-if="modo === 'usuario'">
+          <h2>{{ dueno ? 'Mis fotografías' : 'Fotografías' }}</h2>
+        </template>
+        <div v-else class="pestanas" role="tablist" aria-label="Publicaciones del lugar">
+          <button type="button" role="tab" class="pestana" :aria-selected="pestana === 0" @click="pestana = 0">
+            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Publicaciones propias
+          </button>
+          <button type="button" role="tab" class="pestana" :aria-selected="pestana === 1" @click="pestana = 1">
+            <i class="bi bi-person-lines-fill" aria-hidden="true"></i> Etiquetado
+          </button>
+        </div>
+
+        <div v-if="!lista.length" class="aviso sin-fondo">
+          <p class="mb-0" style="white-space: pre-line">{{ textoVacio }}</p>
+        </div>
+        <div v-else class="cuadricula">
+          <button v-for="f in lista" :key="f.id" type="button" class="cuadro" @click="abrirDetalle(f)"
+                  :aria-label="'Abrir publicación' + (f.descripcion ? ': ' + f.descripcion.slice(0, 60) : '')">
+            <img v-if="!f.fotoRota" :src="imagen(f.imagen)" alt="" loading="lazy" @error="f.fotoRota = true">
+            <span v-else class="foto-rota" aria-hidden="true"><i class="bi bi-image"></i></span>
+            <span v-if="f.tipo === 'oferta'" class="cuadro-marca">Oferta</span>
+          </button>
+        </div>
+      </section>
+    </template>
+  </main>
+
+  <dialogo-publicar ref="dialogoPublicar" :usuario="usuario" @publicada="alPublicar"></dialogo-publicar>
+  <dialogo-publicacion ref="dialogoDetalle" :usuario="usuario" @like="alternarLike" @eliminada="alEliminar"></dialogo-publicacion>
+  <dialogo-resenas ref="dialogoResenas"></dialogo-resenas>
+  <dialogo-resena ref="dialogoResena" @enviada="alResenaEnviada"></dialogo-resena>
+  <dialogo-editar-perfil ref="dialogoEditarPerfil" @guardado="alEditado"></dialogo-editar-perfil>
+  <dialogo-editar-lugar ref="dialogoEditarLugar" @guardado="alEditado"></dialogo-editar-lugar>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/componentes.js"></script>
+<script src="js/perfil.js"></script>
+</body>
+</html>

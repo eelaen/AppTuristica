@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inicio | CeibaGo</title>
+  <meta name="theme-color" content="#1B4D3E">
+
+  <script src="js/tema.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/estilos.css" rel="stylesheet">
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <barra-app :usuario="usuario" :foto="foto" activa="inicio" @crear="abrirPublicar"></barra-app>
+
+  <main class="container app-contenido">
+    <div class="row g-4">
+
+      <!-- ============ FEED ============ -->
+      <div class="col-lg-8 feed-col">
+        <section class="feed-intro">
+          <h1>Descubre La Ceiba</h1>
+          <p class="suave mb-0">Inspírate, explora y encuentra tu próxima aventura.</p>
+        </section>
+
+        <!-- En pantallas chicas va aquí; en grandes está en la columna derecha -->
+        <a class="tarjeta-explorar d-lg-none" href="explorar.html">
+          <span><strong>¿A dónde quieres ir?</strong><small>Explora destinos turísticos</small></span>
+          <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
+
+        <div v-if="usuario" class="composer">
+          <avatar-perfil :src="foto" :tamano="44"></avatar-perfil>
+          <button type="button" class="composer-boton" @click="abrirPublicar">¿Qué descubriste hoy?</button>
+          <button type="button" class="btn btn-ceiba btn-sm" @click="abrirPublicar" aria-label="Subir una foto">
+            <i class="bi bi-image" aria-hidden="true"></i><span class="d-none d-sm-inline ms-2">Foto</span>
+          </button>
+        </div>
+        <div v-else class="composer composer-invitado">
+          <p class="mb-0">Inicia sesión para dar like, comentar y subir fotos.</p>
+          <div class="d-flex gap-2">
+            <a class="btn btn-ceiba btn-sm" href="login.html?volver=feed.html">Iniciar sesión</a>
+            <a class="btn btn-suave btn-sm" href="registro.html">Crear cuenta</a>
+          </div>
+        </div>
+
+        <h2 class="feed-titulo">Publicaciones</h2>
+        <div class="segmentos segmentos-3 mb-4" role="group" aria-label="Filtrar publicaciones por autor">
+          <button v-for="f in filtros" :key="f.texto" type="button" class="segmento"
+                  :aria-pressed="autor === f.valor" @click="elegirAutor(f.valor)">{{ f.texto }}</button>
+        </div>
+
+        <div aria-live="polite">
+          <div v-if="cargando">
+            <div class="pub esqueleto-pub" v-for="n in 2" :key="n" aria-hidden="true"></div>
+          </div>
+
+          <div v-else-if="error" class="aviso">
+            <p>No se pudo cargar el feed.<br>Revisa que el backend y MySQL estén encendidos.</p>
+            <button type="button" class="btn btn-ceiba" @click="cargar(true)">Reintentar</button>
+          </div>
+
+          <div v-else-if="!publicaciones.length" class="aviso">
+            <p class="mb-0">Aún no hay publicaciones</p>
+          </div>
+
+          <div v-else>
+            <tarjeta-publicacion v-for="p in publicaciones" :key="p.id" :p="p"
+                                 @like="alternarLike" @abrir="abrirDetalle"></tarjeta-publicacion>
+
+            <div v-if="hayMas" class="text-center mb-4">
+              <button type="button" class="btn btn-suave" :disabled="cargandoMas" @click="cargar(false)">
+                <span v-if="cargandoMas" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Ver más publicaciones
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ COLUMNA DERECHA (solo pantallas grandes) ============ -->
+      <aside class="col-lg-4 d-none d-lg-block">
+        <div class="lateral">
+          <div v-if="usuario" class="lateral-cuenta">
+            <avatar-perfil :src="foto" :tamano="88"></avatar-perfil>
+            <strong class="text-truncate w-100">{{ usuario.nombre }}</strong>
+            <span class="suave small mb-3">{{ usuario.rol === 'empresa' ? 'Lugar turístico' : 'Turista' }}</span>
+            <a class="btn btn-suave w-100" href="perfil.html">Ver mi perfil</a>
+          </div>
+          <div v-else class="lateral-cuenta">
+            <strong>Únete a CeibaGo</strong>
+            <span class="suave small mb-3">Comparte tus viajes y apoya a los negocios de La Ceiba.</span>
+            <a class="btn btn-ceiba w-100 mb-2" href="registro.html">Crear cuenta</a>
+            <a class="btn btn-suave w-100" href="login.html?volver=feed.html">Ya tengo cuenta</a>
+          </div>
+
+          <a class="tarjeta-explorar" href="explorar.html">
+            <span><strong>¿A dónde quieres ir?</strong><small>Explora destinos turísticos</small></span>
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          </a>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dialogo-publicar ref="dialogoPublicar" :usuario="usuario" @publicada="alPublicar"></dialogo-publicar>
+  <dialogo-publicacion ref="dialogoDetalle" :usuario="usuario" @like="alternarLike" @eliminada="alEliminar"></dialogo-publicacion>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/componentes.js"></script>
+<script src="js/feed.js"></script>
+</body>
+</html>

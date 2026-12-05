@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inicia sesión | CeibaGo</title>
+  <meta name="theme-color" content="#1B4D3E">
+
+  <script src="js/tema.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/estilos.css" rel="stylesheet">
+</head>
+<body>
+<div id="app" v-cloak class="container-fluid p-0">
+  <div class="row g-0 min-vh-100 mx-0">
+
+    <aside class="col-lg-5 auth-marca">
+      <a class="volver" href="index.html"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver al inicio</a>
+      <span class="marca-pildora d-lg-none">CeibaGo</span>
+      <div class="auth-centro">
+        <div class="logo-tile" aria-hidden="true">CeibaGo</div>
+        <h2>CeibaGo</h2>
+        <p>La Ceiba, La Novia de Honduras</p>
+      </div>
+      <p class="auth-pie">Playas, ríos, ecoturismo, restaurantes y hospedajes de La Ceiba.</p>
+    </aside>
+
+    <main class="col-lg-7 auth-main">
+      <div class="auth-form">
+        <h1>Inicia sesión</h1>
+        <p class="suave mb-4">Para dar like, comentar y subir fotos.</p>
+
+        <div v-if="error" class="alert alert-danger" role="alert">{{ error }}</div>
+
+        <form @submit.prevent="enviar" novalidate>
+          <div class="mb-3">
+            <label for="email" class="form-label">Correo electrónico</label>
+            <input id="email" type="email" class="form-control" :class="{ 'is-invalid': errores.email }"
+                   v-model.trim="email" autocomplete="email" autofocus
+                   :aria-invalid="!!errores.email" aria-describedby="email-error">
+            <div v-if="errores.email" id="email-error" class="msg-error">{{ errores.email }}</div>
+          </div>
+
+          <div class="mb-4">
+            <label for="password" class="form-label">Contraseña</label>
+            <div class="campo-clave">
+              <input id="password" :type="verClave ? 'text' : 'password'" class="form-control"
+                     :class="{ 'is-invalid': errores.password }" v-model="password" autocomplete="current-password"
+                     :aria-invalid="!!errores.password" aria-describedby="password-error">
+              <button type="button" class="ver-clave" @click="verClave = !verClave" :aria-pressed="verClave">
+                {{ verClave ? 'Ocultar' : 'Mostrar' }}
+              </button>
+            </div>
+            <div v-if="errores.password" id="password-error" class="msg-error">{{ errores.password }}</div>
+          </div>
+
+          <button type="submit" class="btn btn-ceiba w-100" :disabled="enviando">
+            <span v-if="enviando" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            Iniciar sesión
+          </button>
+        </form>
+
+        <div class="d-grid gap-2 text-center mt-4">
+          <a href="registro.html">¿No tienes cuenta? Crear cuenta</a>
+          <a href="feed.html">Seguir explorando sin cuenta</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>
