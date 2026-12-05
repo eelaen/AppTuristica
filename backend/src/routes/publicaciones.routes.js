@@ -34,10 +34,12 @@ router.delete('/:id', verificarToken, publicaciones.eliminar) // borrar una prop
 // Likes (necesitan sesión)
 router.post('/:id/like', verificarToken, likes.darLike)
 router.delete('/:id/like', verificarToken, likes.quitarLike)
+router.get('/:id/likes', verificarToken, likes.listar)
 
 // Comentarios (leer es público; escribir y borrar necesitan sesión)
 router.get('/:id/comentarios', comentarios.listar)
 router.post('/:id/comentarios', verificarToken, comentarios.crear)
 router.delete('/:id/comentarios/:comentarioId', verificarToken, comentarios.eliminar)
+
 
 module.exports = router

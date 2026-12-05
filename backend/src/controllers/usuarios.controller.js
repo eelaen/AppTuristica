@@ -17,12 +17,13 @@ async function ver(req, res, next) {
 
     const [filas] = await pool.query(
       `SELECT u.id, u.nombre, u.rol, u.biografia, u.foto_perfil, u.creado_en,
+              u.nombre_cambiado_en,
               (SELECT COUNT(*) FROM publicaciones p
                  WHERE p.usuario_id = u.id) AS total_publicaciones,
               (SELECT COUNT(*) FROM likes k
                  JOIN publicaciones p2 ON p2.id = k.publicacion_id
                  WHERE p2.usuario_id = u.id) AS total_likes,
-                           (SELECT COUNT(*) FROM guardados g
+              (SELECT COUNT(*) FROM guardados g
                  WHERE g.usuario_id = u.id) AS total_lugares
        FROM usuarios u
        WHERE u.id = ?`,
@@ -35,6 +36,7 @@ async function ver(req, res, next) {
     next(err)
   }
 }
+
 // Borra la foto recién subida y responde con el error
 async function rechazar(res, archivo, codigo, mensaje) {
   if (archivo) await borrarArchivo(archivo.path)
@@ -50,17 +52,37 @@ async function editar(req, res, next) {
     const body = req.body || {}
 
     const [filas] = await pool.query(
-      'SELECT nombre, biografia, foto_perfil FROM usuarios WHERE id = ?',
+      'SELECT nombre, biografia, foto_perfil, nombre_cambiado_en FROM usuarios WHERE id = ?',
       [req.usuario.id]
     )
     const actual = filas[0]
     if (!actual) return rechazar(res, archivo, 404, 'Usuario no encontrado')
 
+    const DIAS_ESPERA = 14
     let nombre = actual.nombre
+    let nombreCambio = false
     if (body.nombre !== undefined) {
-      nombre = limpiar(body.nombre)
-      if (!nombre || nombre.length > 50) {
+      const nuevoNombre = limpiar(body.nombre)
+      if (!nuevoNombre || nuevoNombre.length > 50) {
         return rechazar(res, archivo, 400, 'El nombre es obligatorio (máximo 50 caracteres)')
+      }
+      // Solo cuenta como cambio si el nombre es distinto al actual
+      if (nuevoNombre !== actual.nombre) {
+        if (actual.nombre_cambiado_en) {
+          const proximo = new Date(actual.nombre_cambiado_en)
+          proximo.setDate(proximo.getDate() + DIAS_ESPERA)
+          if (proximo > new Date()) {
+            const dias = Math.ceil((proximo - new Date()) / 86400000)
+            return rechazar(
+              res,
+              archivo,
+              400,
+              `Podrás cambiar tu nombre de nuevo en ${dias} ${dias === 1 ? 'día' : 'días'}`
+            )
+          }
+        }
+        nombre = nuevoNombre
+        nombreCambio = true
       }
     }
 
@@ -81,8 +103,11 @@ async function editar(req, res, next) {
     }
 
     await pool.query(
-      'UPDATE usuarios SET nombre = ?, biografia = ?, foto_perfil = ? WHERE id = ?',
-      [nombre, biografia, fotoPerfil, req.usuario.id]
+      `UPDATE usuarios
+       SET nombre = ?, biografia = ?, foto_perfil = ?,
+           nombre_cambiado_en = IF(?, NOW(), nombre_cambiado_en)
+       WHERE id = ?`,
+      [nombre, biografia, fotoPerfil, nombreCambio ? 1 : 0, req.usuario.id]
     )
 
     // Si subió una foto nueva, se borra la anterior

@@ -10,6 +10,10 @@ import 'login_pantalla.dart';
 import 'lugar_perfil_pantalla.dart';
 import 'publicacion_pantalla.dart';
 import 'perfil_usuario_pantalla.dart';
+import '../servicios/notificaciones_servicio.dart';
+import '../servicios/api_cliente.dart';
+import 'notificaciones_pantalla.dart';
+
 
 /// Inicio: encabezado, acceso a Explorar y el feed de publicaciones
 /// con filtro Todos / Turistas / Empresas. Es pública: se ve sin cuenta.
@@ -37,6 +41,7 @@ class _InicioPantallaState extends State<InicioPantalla> {
   ];
 
   String? _autor; // null = todos
+    int _noLeidas = 0;
   late Future<List<Publicacion>> _futuro;
 
   @override
@@ -44,6 +49,7 @@ class _InicioPantallaState extends State<InicioPantalla> {
     super.initState();
     _futuro = _cargar();
     LikesEstado.version.addListener(_alCambiarLikes);
+    _cargarNoLeidas();
   }
 
   @override
@@ -71,6 +77,35 @@ class _InicioPantallaState extends State<InicioPantalla> {
     setState(() {
       _futuro = _cargar();
     });
+          _cargarNoLeidas();
+
+  }
+
+   /// Pide cuántas notificaciones sin leer hay (solo con sesión)
+  Future<void> _cargarNoLeidas() async {
+    if (ApiCliente.token == null) {
+      if (_noLeidas != 0 && mounted) setState(() => _noLeidas = 0);
+      return;
+    }
+    try {
+      final n = await NotificacionesServicio.noLeidas();
+      if (mounted) setState(() => _noLeidas = n);
+    } catch (_) {}
+  }
+
+  /// Abre la lista (pide sesión si hace falta) y al volver actualiza el número
+  Future<void> _abrirNotificaciones() async {
+    if (ApiCliente.token == null) {
+      final entro = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const LoginPantalla()),
+      );
+      if (entro != true || !mounted) return;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const NotificacionesPantalla()),
+    );
+    _cargarNoLeidas();
   }
 
   void _aviso(String texto) {
@@ -177,11 +212,15 @@ class _InicioPantallaState extends State<InicioPantalla> {
               ],
             ),
           ),
-          IconButton(
+                     IconButton(
             tooltip: 'Notificaciones',
-            onPressed: () => _aviso('Las notificaciones vienen después'),
-            icon: Icon(Icons.notifications_none,
-                size: 28, color: Tema.acento(context)),
+            onPressed: _abrirNotificaciones,
+            icon: Badge(
+              isLabelVisible: _noLeidas > 0,
+              label: Text('$_noLeidas'),
+              child: Icon(Icons.notifications_none,
+                  size: 28, color: Tema.acento(context)),
+            ),
           ),
         ],
       ),

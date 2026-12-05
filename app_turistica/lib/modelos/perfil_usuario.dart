@@ -8,6 +8,7 @@ class PerfilUsuario {
   final int totalPublicaciones;
   final int totalLikes;
   final int totalLugares;
+  final DateTime? nombreCambiadoEn; // última vez que cambió su nombre
 
   const PerfilUsuario({
     required this.id,
@@ -18,7 +19,16 @@ class PerfilUsuario {
     required this.totalPublicaciones,
     required this.totalLikes,
     required this.totalLugares,
+    this.nombreCambiadoEn,
   });
+
+  /// Fecha desde la que puede cambiar el nombre otra vez (null = ya puede)
+  DateTime? get puedeCambiarNombreDesde {
+    final c = nombreCambiadoEn;
+    if (c == null) return null;
+    final proximo = c.add(const Duration(days: 14));
+    return proximo.isAfter(DateTime.now()) ? proximo : null;
+  }
 
   static int _entero(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
@@ -31,5 +41,8 @@ class PerfilUsuario {
         totalPublicaciones: _entero(json['total_publicaciones']),
         totalLikes: _entero(json['total_likes']),
         totalLugares: _entero(json['total_lugares']),
+        nombreCambiadoEn: json['nombre_cambiado_en'] == null
+            ? null
+            : DateTime.tryParse(json['nombre_cambiado_en'] as String)?.toLocal(),
       );
 }

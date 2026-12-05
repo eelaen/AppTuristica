@@ -124,6 +124,28 @@ class _PerfilUsuarioPantallaState extends State<PerfilUsuarioPantalla> {
     if (nav.canPop()) nav.pop();
   }
 
+    Future<void> _confirmarCerrarSesion() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cerrar sesión'),
+        content: const Text('¿Seguro que quieres cerrar sesión?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) _cerrarSesion();
+  }
+
   // ---------------- Pantalla ----------------
 
   @override
@@ -140,7 +162,7 @@ class _PerfilUsuarioPantallaState extends State<PerfilUsuarioPantalla> {
     );
   }
 
-  List<Widget> _accionesDueno() {
+   List<Widget> _accionesDueno() {
     final oscuro = Theme.of(context).brightness == Brightness.dark;
     return [
       IconButton(
@@ -155,13 +177,10 @@ class _PerfilUsuarioPantallaState extends State<PerfilUsuarioPantalla> {
             .read<TemaProveedor>()
             .cambiar(oscuro ? ThemeMode.light : ThemeMode.dark),
       ),
-      PopupMenuButton<String>(
-        onSelected: (v) {
-          if (v == 'salir') _cerrarSesion();
-        },
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'salir', child: Text('Cerrar sesión')),
-        ],
+      IconButton(
+        tooltip: 'Cerrar sesión',
+        icon: const Icon(Icons.logout),
+        onPressed: _confirmarCerrarSesion,
       ),
     ];
   }

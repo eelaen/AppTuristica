@@ -69,6 +69,15 @@ class PublicacionesServicio {
     );
   }
 
+    /// GET /api/publicaciones/:id/likes  (necesita sesión)
+  /// Quiénes dieron like, el más reciente primero.
+  static Future<List<Map<String, dynamic>>> quienesDieronLike(int id) async {
+    final r = await ApiCliente.dio.get('/publicaciones/$id/likes');
+    return (r.data['likes'] as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
   /// Tipo de imagen según la extensión del archivo
   static String _tipoDeImagen(String nombreArchivo) {
     final extension = nombreArchivo.split('.').last.toLowerCase();
